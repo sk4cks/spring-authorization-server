@@ -54,10 +54,10 @@ public class AppConfig {
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                // 프론트 OAuthCallbackView. 로컬과 nip.io를 같이 허용.
+                // 프론트 OAuthCallbackView. 로컬과 서울 nip.io 허용.
                 .redirectUri("http://localhost:8080/oauth/callback")
                 .redirectUri("http://127.0.0.1:8080/oauth/callback")
-                .redirectUri("https://app.13.239.220.205.nip.io/oauth/callback")
+                .redirectUri("https://app.52.78.20.70.nip.io/oauth/callback")
                 .scope(OidcScopes.OPENID)
                 .scope(OidcScopes.PROFILE)
                 .scope("read")
