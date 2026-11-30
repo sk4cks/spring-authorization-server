@@ -16,6 +16,7 @@ import spring_security.common.exception.ApiException;
 import spring_security.common.exception.ErrorCode;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -99,6 +100,113 @@ public class MailcowClient {
             log.error("Mailcow API call failed for {}@{}", localPart, domain, ex);
             throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailcow API unavailable: " + ex.getMessage());
         }
+    }
+
+    /**
+     * 메일함 삭제. {@code enabled=false} 이면 no-op.
+     * 없는 메일함은 Mailcow가 access_denied로 돌려주므로 탈퇴 재시도는 통과.
+     */
+    public void deleteMailbox(String mailAddress) {
+
+        if (!properties.enabled()) {
+            log.debug("Mailcow disabled — skip mailbox delete for {}", mailAddress);
+
+            return;
+        }
+
+        if (!StringUtils.hasText(mailAddress)) {
+            throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailbox address is missing");
+        }
+
+        if (!StringUtils.hasText(properties.apiKey()) || !StringUtils.hasText(properties.baseUrl())) {
+            throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailcow API is enabled but base-url/api-key missing");
+        }
+
+        String url = trimTrailingSlash(properties.baseUrl()) + "/api/v1/delete/mailbox";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-API-Key", properties.apiKey());
+
+        try {
+            ResponseEntity<String> response = mailcowRestTemplate.postForEntity(
+                    url, new HttpEntity<>(List.of(mailAddress), headers), String.class);
+            String responseBody = response.getBody() != null ? response.getBody() : "";
+
+            // 없는 메일함은 danger/access_denied. 이미 지워진 탈퇴 재시도는 통과.
+            if (alreadyDeleted(responseBody)) {
+                log.info("Mailcow mailbox already gone: {}", mailAddress);
+
+                return;
+            }
+
+            if (!response.getStatusCode().is2xxSuccessful()
+                    || responseBody.contains("\"type\":\"error\"")
+                    || responseBody.contains("\"type\":\"danger\"")) {
+                log.error("Mailcow delete mailbox failed: status={} body={}", response.getStatusCode(), responseBody);
+                throw new ApiException(ErrorCode.MAILCOW_ERROR, "Failed to delete mailbox: " + mailAddress);
+            }
+
+            log.info("Mailcow mailbox deleted: {}", mailAddress);
+
+        } catch (RestClientException ex) {
+            log.error("Mailcow API call failed for {}", mailAddress, ex);
+            throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailcow API unavailable: " + ex.getMessage());
+        }
+    }
+
+    /** 메일함 비밀번호 변경. {@code enabled=false} 이면 no-op. */
+    public void updateMailboxPassword(String mailAddress, String password) {
+
+        if (!properties.enabled()) {
+            log.debug("Mailcow disabled — skip mailbox password update for {}", mailAddress);
+
+            return;
+        }
+
+        if (!StringUtils.hasText(mailAddress) || !StringUtils.hasText(password)) {
+            throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailbox address or password is missing");
+        }
+
+        if (!StringUtils.hasText(properties.apiKey()) || !StringUtils.hasText(properties.baseUrl())) {
+            throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailcow API is enabled but base-url/api-key missing");
+        }
+
+        String url = trimTrailingSlash(properties.baseUrl()) + "/api/v1/edit/mailbox";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-API-Key", properties.apiKey());
+
+        Map<String, Object> attr = new LinkedHashMap<>();
+        attr.put("password", password);
+        attr.put("password2", password);
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("items", List.of(mailAddress));
+        body.put("attr", attr);
+
+        try {
+            ResponseEntity<String> response = mailcowRestTemplate.postForEntity(
+                    url, new HttpEntity<>(body, headers), String.class);
+            String responseBody = response.getBody() != null ? response.getBody() : "";
+
+            if (!response.getStatusCode().is2xxSuccessful()
+                    || responseBody.contains("\"type\":\"error\"")
+                    || responseBody.contains("\"type\":\"danger\"")) {
+                log.error("Mailcow update mailbox password failed: status={} body={}", response.getStatusCode(), responseBody);
+                throw new ApiException(ErrorCode.MAILCOW_ERROR, "Failed to update mailbox password: " + mailAddress);
+            }
+
+            log.info("Mailcow mailbox password updated: {}", mailAddress);
+
+        } catch (RestClientException ex) {
+            log.error("Mailcow API call failed for {}", mailAddress, ex);
+            throw new ApiException(ErrorCode.MAILCOW_ERROR, "Mailcow API unavailable: " + ex.getMessage());
+        }
+    }
+
+    /** Mailcow가 없는 메일함 삭제를 access_denied로 돌려주는지 확인. */
+    private static boolean alreadyDeleted(String responseBody) {
+        return responseBody.contains("access_denied") || responseBody.contains("mailbox_not_found");
     }
 
     /** base URL 끝 슬래시 제거. */

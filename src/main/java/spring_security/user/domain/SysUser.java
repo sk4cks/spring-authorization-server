@@ -124,6 +124,12 @@ public class SysUser {
         this.mailboxPasswordEnc = mailboxPasswordEnc;
     }
 
+    /** 로컬 비밀번호와 메일함 암호문을 함께 교체. */
+    public void changePassword(String passwordHash, String mailboxPasswordEnc) {
+        this.passwordHash = passwordHash;
+        this.mailboxPasswordEnc = mailboxPasswordEnc;
+    }
+
     /** 탈퇴(soft delete) — DEL_YN=Y, STATUS=INACTIVE */
     public void softDelete(Long actorUserSeq) {
         // 이미 탈퇴면 재호출해도 상태를 덮지 않음.
