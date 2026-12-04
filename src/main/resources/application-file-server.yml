@@ -1,0 +1,11 @@
+# 파일 서버 전용. 인증 서버 context-path·DB 설정은 쓰지 않음.
+server:
+  port: ${SERVER_PORT:9010}
+  servlet:
+    context-path: ""
+
+file-server:
+  dir: ${FILE_SERVER_DIR:/var/note/files}
+
+app:
+  internal-api-key: ${AUTH_INTERNAL_API_KEY:}
